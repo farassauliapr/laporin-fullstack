@@ -1,0 +1,69 @@
+### 1. GET - Ambil semua laporan (200 OK)
+GET http://localhost:3000/laporan
+
+###
+
+### 2. POST - Tambah laporan baru (201 Created)
+POST http://localhost:3000/laporan
+Content-Type: application/json
+
+{
+  "nama": "Budi Santoso",
+  "lokasi": "Gedung C - Ruang 105",
+  "kategori": "Elektronik (AC, Proyektor, Lampu)",
+  "deskripsi": "Proyektor tidak menyala saat dihubungkan ke HDMI",
+  "isUrgent": true
+}
+
+###
+
+### 3. POST - Uji Error Duplikat (409 ConflictException)
+# Klik Send Request lagi pada data yang sama untuk bukti penanganan error
+POST http://localhost:3000/laporan
+Content-Type: application/json
+
+{
+  "nama": "Budi Santoso",
+  "lokasi": "Gedung C - Ruang 105",
+  "kategori": "Elektronik (AC, Proyektor, Lampu)",
+  "deskripsi": "Proyektor tidak menyala saat dihubungkan ke HDMI",
+  "isUrgent": true
+}
+
+###
+
+### 4. POST - Uji Error Validasi DTO (400 Bad Request)
+POST http://localhost:3000/laporan
+Content-Type: application/json
+
+{
+  "nama": "Ab",
+  "lokasi": "",
+  "kategori": "Kategori Ngawur",
+  "deskripsi": "Pendek"
+}
+
+###
+
+### 5. GET - Ambil 1 laporan berdasarkan ID (200 OK)
+GET http://localhost:3000/laporan/1
+
+###
+
+### 6. GET - Uji Error Data Tidak Ditemukan (404 NotFoundException)
+GET http://localhost:3000/laporan/999
+
+###
+
+### 7. PATCH - Ubah status laporan (200 OK)
+PATCH http://localhost:3000/laporan/1
+Content-Type: application/json
+
+{
+  "status": "Telah Selesai"
+}
+
+###
+
+### 8. DELETE - Hapus laporan (200 OK)
+DELETE http://localhost:3000/laporan/2

@@ -1,0 +1,28 @@
+### 1. GET Semua Laporan (Dari PostgreSQL)
+GET http://localhost:3000/laporan
+
+### 2. GET Statistik Laporan (Query Lanjutan: count & where)
+GET http://localhost:3000/laporan/statistik
+
+### 3. POST Tambah Laporan Baru (Simpan ke PostgreSQL)
+POST http://localhost:3000/laporan
+Content-Type: application/json
+
+{
+  "nama": "Budi Santoso",
+  "lokasi": "Gedung C - Lantai 1",
+  "kategori": "Sanitasi (Toilet, Wastafel)",
+  "deskripsi": "Keran wastafel bocor terus-menerus.",
+  "isUrgent": true
+}
+
+### 4. PATCH Ubah Status Laporan (ID 3)
+PATCH http://localhost:3000/laporan/3
+Content-Type: application/json
+
+{
+  "status": "Selesai"
+}
+
+### 5. DELETE Hapus Laporan (ID 3)
+DELETE http://localhost:3000/laporan/3

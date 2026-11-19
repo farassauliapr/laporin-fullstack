@@ -1,91 +1,135 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  OnModuleInit,
+} from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
 import { CreateLaporanDto } from './dto/create-laporan.dto';
 import { UpdateLaporanDto } from './dto/update-laporan.dto';
-import { Laporan } from './entities/laporan.entity';
 
 @Injectable()
-export class LaporanService {
-  private daftarLaporan: Laporan[] = [
-    {
-      id: 1,
-      nama: 'Ahmad Rizky',
-      lokasi: 'Gedung A - Ruang 201',
-      kategori: 'Elektronik (AC, Proyektor, Lampu)',
-      deskripsi: 'AC tidak dingin dan mengeluarkan suara bising.',
-      foto: 'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?q=80&w=200&auto=format&fit=crop',
-      status: 'Diproses',
-      isUrgent: true,
-      tanggalLapor: '2026-11-15',
-    },
-    {
-      id: 2,
-      nama: 'Siti Nurhaliza',
-      lokasi: 'Gedung B - Laboratorium Komputer',
-      kategori: 'Mebel (Meja, Kursi, Papan Tulis)',
-      deskripsi: 'Kursi lab patah pada bagian kaki kanan.',
-      foto: 'https://images.unsplash.com/photo-1580481072645-022f9a6d1270?q=80&w=200&auto=format&fit=crop',
-      status: 'Telah Selesai',
-      isUrgent: false,
-      tanggalLapor: '2026-11-14',
-    },
-  ];
+export class LaporanService implements OnModuleInit {
+  constructor(private readonly prisma: PrismaService) {}
+  async getStatistik() {
+  const [total, diproses, selesai, urgent] = await Promise.all([
+    this.prisma.laporan.count(),
+    this.prisma.laporan.count({ where: { status: 'Diproses' } }),
+    this.prisma.laporan.count({ where: { status: 'Selesai' } }),
+    this.prisma.laporan.count({ where: { isUrgent: true } }),
+  ]);
 
-  create(createLaporanDto: CreateLaporanDto): Laporan {
-    //  ConflictException jika laporan di lokasi & deskripsi sama masih Diproses
-    const isDuplicate = this.daftarLaporan.some(
-      (item) =>
-        item.lokasi.toLowerCase() === createLaporanDto.lokasi.toLowerCase() &&
-        item.deskripsi.toLowerCase() === createLaporanDto.deskripsi.toLowerCase() &&
-        item.status === 'Diproses',
-    );
+  return {
+    totalLaporan: total,
+    sedangDiproses: diproses,
+    selesai,
+    laporanUrgent: urgent,
+  };
+}
 
-    if (isDuplicate) {
-      throw new ConflictException(
-        `Laporan kerusakan serupa di "${createLaporanDto.lokasi}" sudah masuk dan sedang diproses.`,
-      );
+  // Isi data awal otomatis hanya jika tabel Laporan masih kosong
+  async onModuleInit() {
+    const jumlahData = await this.prisma.laporan.count();
+    if (jumlahData === 0) {
+      await this.prisma.laporan.createMany({
+        data: [
+          {
+            nama: 'Ahmad Rizky',
+            lokasi: 'Gedung A - Ruang 201',
+            kategori: 'Elektronik (AC, Proyektor, Lampu)',
+            deskripsi: 'AC tidak dingin dan mengeluarkan suara bising.',
+            foto: 'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?q=80&w=200&auto=format&fit=crop',
+            status: 'Diproses',
+            isUrgent: true,
+            tanggalLapor: '2026-11-15',
+          },
+          {
+            nama: 'Siti Nurhaliza',
+            lokasi: 'Gedung B - Laboratorium Komputer',
+            kategori: 'Mebel (Meja, Kursi, Papan Tulis)',
+            deskripsi: 'Kursi lab patah pada bagian kaki kanan.',
+            foto: 'https://images.unsplash.com/photo-1580480055273-228ff5388ef8?q=80&w=200&auto=format&fit=crop',
+            status: 'Selesai',
+            isUrgent: false,
+            tanggalLapor: '2026-11-16',
+          },
+        ],
+      });
     }
-
-    const laporanBaru: Laporan = {
-      id: Date.now(),
-      nama: createLaporanDto.nama,
-      lokasi: createLaporanDto.lokasi,
-      kategori: createLaporanDto.kategori,
-      deskripsi: createLaporanDto.deskripsi,
-      foto: createLaporanDto.foto || null,
-      status: 'Diproses',
-      isUrgent: createLaporanDto.isUrgent ?? false,
-      tanggalLapor: new Date().toISOString().split('T')[0],
-    };
-
-    this.daftarLaporan.unshift(laporanBaru);
-    return laporanBaru;
   }
 
-  findAll(): Laporan[] {
-    return this.daftarLaporan;
+  async findAll() {
+    return this.prisma.laporan.findMany({
+      orderBy: { id: 'asc' },
+    });
   }
 
-  findOne(id: number): Laporan {
-    const laporan = this.daftarLaporan.find((item) => item.id === id);
-    // Skenario Error 2: NotFoundException jika ID tidak ditemukan
+  async findOne(id: number) {
+    const laporan = await this.prisma.laporan.findUnique({
+      where: { id },
+    });
+
     if (!laporan) {
       throw new NotFoundException(`Laporan dengan ID ${id} tidak ditemukan.`);
     }
+
     return laporan;
   }
 
-  update(id: number, updateLaporanDto: UpdateLaporanDto): Laporan {
-    const laporan = this.findOne(id); // Otomatis melempar NotFoundException jika tidak ada
-    Object.assign(laporan, updateLaporanDto);
-    return laporan;
-  }
+  async create(createLaporanDto: CreateLaporanDto) {
+    // Cek duplikasi laporan aktif pada lokasi & kategori yang sama
+    const duplikat = await this.prisma.laporan.findFirst({
+      where: {
+        lokasi: {
+          equals: createLaporanDto.lokasi,
+          mode: 'insensitive',
+        },
+        kategori: createLaporanDto.kategori,
+        status: 'Diproses',
+      },
+    });
 
-  remove(id: number): { message: string } {
-    const index = this.daftarLaporan.findIndex((item) => item.id === id);
-    if (index === -1) {
-      throw new NotFoundException(`Gagal menghapus: Laporan dengan ID ${id} tidak ditemukan.`);
+    if (duplikat) {
+      throw new ConflictException(
+        `Laporan kerusakan ${createLaporanDto.kategori} di ${createLaporanDto.lokasi} sudah masuk dan sedang diproses.`,
+      );
     }
-    this.daftarLaporan.splice(index, 1);
-    return { message: `Laporan dengan ID ${id} berhasil dihapus.` };
+
+    const today = new Date().toISOString().split('T')[0];
+
+    return this.prisma.laporan.create({
+      data: {
+        nama: createLaporanDto.nama,
+        lokasi: createLaporanDto.lokasi,
+        kategori: createLaporanDto.kategori,
+        deskripsi: createLaporanDto.deskripsi,
+        foto: createLaporanDto.foto ?? null,
+        status: 'Diproses',
+        isUrgent: createLaporanDto.isUrgent ?? false,
+        tanggalLapor:today,
+      },
+    });
+  }
+
+  async update(id: number, updateLaporanDto: UpdateLaporanDto) {
+    await this.findOne(id); // Pastikan ID ada (melempar 404 jika tidak ditemukan)
+
+    return this.prisma.laporan.update({
+      where: { id },
+      data: updateLaporanDto,
+    });
+  }
+
+  async remove(id: number) {
+    await this.findOne(id); // Pastikan ID ada (melempar 404 jika tidak ditemukan)
+
+    const deleted = await this.prisma.laporan.delete({
+      where: { id },
+    });
+
+    return {
+      message: `Laporan dengan ID ${id} berhasil dihapus.`,
+      data: deleted,
+    };
   }
 }

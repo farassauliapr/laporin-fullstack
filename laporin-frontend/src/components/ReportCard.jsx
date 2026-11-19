@@ -1,5 +1,5 @@
 export default function ReportCard({ item, index, onViewDetail }) {
-  const isSelesai = item.status === 'Telah Selesai';
+  const isSelesai = item.status === 'Selesai' || item.status === 'Telah Selesai';
 
   return (
     <tr className="hover:bg-slate-50 transition-colors">

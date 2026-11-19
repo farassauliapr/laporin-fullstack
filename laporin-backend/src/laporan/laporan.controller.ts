@@ -27,6 +27,11 @@ export class LaporanController {
     return this.laporanService.findAll();
   }
 
+  @Get('statistik')
+  getStatistik() {
+    return this.laporanService.getStatistik();
+  }
+
   @Get(':id')
   findOne(@Param('id', ParseIntPipe) id: number) {
     return this.laporanService.findOne(id);

@@ -1,6 +1,6 @@
 export default function ReportDetail({ report, onBack, onToggleStatus, onDelete }) {
   if (!report) return null;
-  const isSelesai = report.status === 'Telah Selesai';
+  const isSelesai = report.status === 'Selesai' || report.status === 'Telah Selesai';
 
   return (
     <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-8">

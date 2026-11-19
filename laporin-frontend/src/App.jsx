@@ -6,59 +6,104 @@ import ReportList from './components/ReportList';
 import ReportDetail from './components/ReportDetail';
 import TechnicianList from './components/TechnicianList';
 
-const defaultData = [
-  {
-    id: 1,
-    nama: 'Ahmad Rizky',
-    lokasi: 'Gedung A - Ruang 201',
-    kategori: 'Elektronik (AC, Proyektor, Lampu)',
-    deskripsi: 'AC tidak dingin dan mengeluarkan suara bising.',
-    foto: 'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?q=80&w=200&auto=format&fit=crop',
-    status: 'Diproses',
-  },
-  {
-    id: 2,
-    nama: 'Siti Nurhaliza',
-    lokasi: 'Gedung B - Laboratorium Komputer',
-    kategori: 'Mebel (Meja, Kursi, Papan Tulis)',
-    deskripsi: 'Kursi lab patah pada bagian kaki kanan.',
-    foto: 'https://images.unsplash.com/photo-1580481072645-022f9a6d1270?q=80&w=200&auto=format&fit=crop',
-    status: 'Telah Selesai',
-  },
-];
+const API_URL = 'http://localhost:3000/laporan';
 
 export default function App() {
   const [activePage, setActivePage] = useState('dashboard');
   const [selectedReportId, setSelectedReportId] = useState(null);
   const [showSummary, setShowSummary] = useState(true);
+  const [reports, setReports] = useState([]);
 
-  const [reports, setReports] = useState(() => {
-    const saved = localStorage.getItem('laporin_data');
-    return saved ? JSON.parse(saved) : defaultData;
-  });
+  // Ambil semua data laporan dari PostgreSQL via Backend NestJS
+  const fetchReports = async () => {
+    try {
+      const response = await fetch(API_URL);
+      if (!response.ok) throw new Error('Gagal mengambil data laporan');
+      const data = await response.json();
+      setReports(data);
+    } catch (error) {
+      console.error('Error fetch reports:', error);
+    }
+  };
 
   useEffect(() => {
-    localStorage.setItem('laporin_data', JSON.stringify(reports));
-  }, [reports]);
+    fetchReports();
+  }, []);
 
-  const handleAddReport = (newReport) => {
-    setReports([newReport, ...reports]);
-    setActivePage('dashboard');
+  //Tambah laporan baru ke PostgreSQL (POST)
+  const handleAddReport = async (newReport) => {
+    try {
+      // Hanya kirim field yang diizinkan oleh CreateLaporanDto
+      const payload = {
+        nama: newReport.nama,
+        lokasi: newReport.lokasi,
+        kategori: newReport.kategori,
+        deskripsi: newReport.deskripsi,
+        ...(newReport.foto ? { foto: newReport.foto } : {}),
+        ...(typeof newReport.isUrgent === 'boolean' ? { isUrgent: newReport.isUrgent } : {}),
+      };
+
+      const response = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      if (!response.ok) {
+        const err = await response.json();
+        alert(`Gagal menambah laporan: ${Array.isArray(err.message) ? err.message.join(', ') : err.message}`);
+        return;
+      }
+
+      const created = await response.json();
+      setReports([created, ...reports]);
+      setActivePage('dashboard');
+    } catch (error) {
+      console.error('Error adding report:', error);
+      alert('Terjadi kesalahan koneksi ke server backend.');
+    }
   };
 
-  const handleToggleStatus = (id) => {
-    setReports(
-      reports.map((r) =>
-        r.id === id
-          ? { ...r, status: r.status === 'Diproses' ? 'Telah Selesai' : 'Diproses' }
-          : r
-      )
-    );
+  //Ubah status laporan di PostgreSQL (PATCH)
+  const handleToggleStatus = async (id) => {
+    const target = reports.find((r) => r.id === id);
+    if (!target) return;
+
+    const nextStatus = target.status === 'Diproses' ? 'Selesai' : 'Diproses';
+
+    try {
+      const response = await fetch(`${API_URL}/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+
+      if (!response.ok) throw new Error('Gagal memperbarui status');
+
+      const updated = await response.json();
+      setReports(reports.map((r) => (r.id === id ? updated : r)));
+    } catch (error) {
+      console.error('Error updating status:', error);
+      alert('Gagal mengubah status laporan.');
+    }
   };
 
-  const handleDelete = (id) => {
-    if (confirm('Apakah Anda yakin ingin menghapus laporan ini?')) {
+  // Hapus laporan dari PostgreSQL (DELETE)
+  const handleDelete = async (id) => {
+    if (!confirm('Apakah Anda yakin ingin menghapus laporan ini?')) return;
+
+    try {
+      const response = await fetch(`${API_URL}/${id}`, {
+        method: 'DELETE',
+      });
+
+      if (!response.ok) throw new Error('Gagal menghapus laporan');
+
       setReports(reports.filter((r) => r.id !== id));
+      setActivePage('dashboard');
+    } catch (error) {
+      console.error('Error deleting report:', error);
+      alert('Gagal menghapus laporan.');
     }
   };
 
@@ -69,7 +114,9 @@ export default function App() {
 
   const total = reports.length;
   const diproses = reports.filter((r) => r.status === 'Diproses').length;
-  const selesai = reports.filter((r) => r.status === 'Telah Selesai').length;
+  const selesai = reports.filter(
+    (r) => r.status === 'Selesai' || r.status === 'Telah Selesai'
+  ).length;
 
   return (
     <div className="bg-slate-50 min-h-screen flex flex-col font-sans antialiased overflow-x-hidden">
@@ -101,7 +148,7 @@ export default function App() {
             {/* Fitur AJAX / API Teknisi */}
             <TechnicianList />
 
-            {/* Tabel Laporan*/}
+            {/* Tabel Laporan */}
             <ReportList reports={reports} onViewDetail={handleViewDetail} />
           </div>
         )}

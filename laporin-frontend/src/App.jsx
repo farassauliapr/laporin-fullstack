@@ -5,19 +5,53 @@ import ReportForm from './components/ReportForm';
 import ReportList from './components/ReportList';
 import ReportDetail from './components/ReportDetail';
 import TechnicianList from './components/TechnicianList';
+import AuthPage from './components/AuthPage';
 
 const API_URL = 'http://localhost:3000/laporan';
 
 export default function App() {
+  const [token, setToken] = useState(() => localStorage.getItem('token'));
+  const [user, setUser] = useState(() => {
+    const saved = localStorage.getItem('user');
+    return saved ? JSON.parse(saved) : null;
+  });
+
   const [activePage, setActivePage] = useState('dashboard');
   const [selectedReportId, setSelectedReportId] = useState(null);
   const [showSummary, setShowSummary] = useState(true);
   const [reports, setReports] = useState([]);
 
+  const handleLoginSuccess = (newToken, newUser) => {
+    setToken(newToken);
+    setUser(newUser);
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    setToken(null);
+    setUser(null);
+    setReports([]);
+    setActivePage('dashboard');
+  };
+
+  // Helper header otorisasi JWT Bearer
+  const getAuthHeaders = (includeJson = false) => ({
+    ...(includeJson ? { 'Content-Type': 'application/json' } : {}),
+    Authorization: `Bearer ${token}`,
+  });
+
   // Ambil semua data laporan dari PostgreSQL via Backend NestJS
   const fetchReports = async () => {
+    if (!token) return;
     try {
-      const response = await fetch(API_URL);
+      const response = await fetch(API_URL, {
+        headers: getAuthHeaders(),
+      });
+      if (response.status === 401) {
+        handleLogout();
+        return;
+      }
       if (!response.ok) throw new Error('Gagal mengambil data laporan');
       const data = await response.json();
       setReports(data);
@@ -27,13 +61,14 @@ export default function App() {
   };
 
   useEffect(() => {
-    fetchReports();
-  }, []);
+    if (token) {
+      fetchReports();
+    }
+  }, [token]);
 
-  //Tambah laporan baru ke PostgreSQL (POST)
+  // Tambah laporan baru ke PostgreSQL (POST)
   const handleAddReport = async (newReport) => {
     try {
-      // Hanya kirim field yang diizinkan oleh CreateLaporanDto
       const payload = {
         nama: newReport.nama,
         lokasi: newReport.lokasi,
@@ -45,9 +80,14 @@ export default function App() {
 
       const response = await fetch(API_URL, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(true),
         body: JSON.stringify(payload),
       });
+
+      if (response.status === 401) {
+        handleLogout();
+        return;
+      }
 
       if (!response.ok) {
         const err = await response.json();
@@ -64,7 +104,7 @@ export default function App() {
     }
   };
 
-  //Ubah status laporan di PostgreSQL (PATCH)
+  // Ubah status laporan di PostgreSQL (PATCH)
   const handleToggleStatus = async (id) => {
     const target = reports.find((r) => r.id === id);
     if (!target) return;
@@ -74,9 +114,14 @@ export default function App() {
     try {
       const response = await fetch(`${API_URL}/${id}`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(true),
         body: JSON.stringify({ status: nextStatus }),
       });
+
+      if (response.status === 401) {
+        handleLogout();
+        return;
+      }
 
       if (!response.ok) throw new Error('Gagal memperbarui status');
 
@@ -95,7 +140,13 @@ export default function App() {
     try {
       const response = await fetch(`${API_URL}/${id}`, {
         method: 'DELETE',
+        headers: getAuthHeaders(),
       });
+
+      if (response.status === 401) {
+        handleLogout();
+        return;
+      }
 
       if (!response.ok) throw new Error('Gagal menghapus laporan');
 
@@ -106,6 +157,11 @@ export default function App() {
       alert('Gagal menghapus laporan.');
     }
   };
+
+  // Tampilkan halaman Login/Register jika belum memiliki token JWT
+  if (!token) {
+    return <AuthPage onLoginSuccess={handleLoginSuccess} />;
+  }
 
   const handleViewDetail = (id) => {
     setSelectedReportId(id);
@@ -120,7 +176,12 @@ export default function App() {
 
   return (
     <div className="bg-slate-50 min-h-screen flex flex-col font-sans antialiased overflow-x-hidden">
-      <Navbar activePage={activePage} setActivePage={setActivePage} />
+      <Navbar
+        activePage={activePage}
+        setActivePage={setActivePage}
+        onLogout={handleLogout}
+        user={user}
+      />
 
       <main className="flex-grow px-4 sm:px-6 py-8 max-w-7xl mx-auto w-full">
         {activePage === 'dashboard' && (
@@ -131,7 +192,7 @@ export default function App() {
                   Dashboard Pengaduan
                 </h1>
                 <p className="text-slate-500 mt-1">
-                  Pantau status laporan kerusakan fasilitas kampus terkini.
+                  Selamat datang, <span className="font-semibold text-slate-700">{user?.nama || user?.email}</span> — Pantau status laporan fasilitas kampus terkini.
                 </p>
               </div>
               <button

@@ -1,15 +1,24 @@
 import { useState } from 'react';
+import { KATEGORI_VALID, validateReportInput } from '../utils/reportUtils';
 
 export default function ReportForm({ onAddReport }) {
   const [nama, setNama] = useState('');
   const [lokasi, setLokasi] = useState('');
-  const [kategori, setKategori] = useState('Elektronik (AC, Proyektor, Lampu)');
+  const [kategori, setKategori] = useState(KATEGORI_VALID[0]);
   const [deskripsi, setDeskripsi] = useState('');
   const [fotoPreview, setFotoPreview] = useState(null);
   const [notif, setNotif] = useState(null);
+  const [fieldErrors, setFieldErrors] = useState({});
 
-  const clearError = () => {
+  const clearError = (field) => {
     if (notif?.type === 'error') setNotif(null);
+    if (field && fieldErrors[field]) {
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        delete next[field];
+        return next;
+      });
+    }
   };
 
   const handleFileChange = (e) => {
@@ -21,36 +30,41 @@ export default function ReportForm({ onAddReport }) {
     }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (!nama.trim() || !lokasi.trim() || !deskripsi.trim()) {
-      setNotif({ type: 'error', message: 'Gagal! Harap lengkapi semua bidang isian.' });
+    const validation = validateReportInput({ nama, lokasi, kategori, deskripsi });
+    if (!validation.valid) {
+      setFieldErrors(validation.errors);
+      setNotif({
+        type: 'error',
+        message: Object.values(validation.errors).join(' '),
+      });
       return;
     }
 
-    onAddReport({
-      id: Date.now(),
-      nama,
-      lokasi,
+    setFieldErrors({});
+    const ok = await onAddReport({
+      nama: nama.trim(),
+      lokasi: lokasi.trim(),
       kategori,
-      deskripsi,
-      // HANYA pakai foto yang di-upload. Jika tidak upload, isinya null/kosong.
+      deskripsi: deskripsi.trim(),
       foto: fotoPreview || null,
       status: 'Diproses',
     });
 
-    setNotif({ type: 'success', message: 'Berhasil! Laporan Anda telah terkirim.' });
+    if (ok !== false) {
+      setNotif({ type: 'success', message: 'Berhasil! Laporan Anda telah terkirim.' });
+      setNama('');
+      setLokasi('');
+      setKategori(KATEGORI_VALID[0]);
+      setDeskripsi('');
+      setFotoPreview(null);
 
-    setNama('');
-    setLokasi('');
-    setKategori('Elektronik (AC, Proyektor, Lampu)');
-    setDeskripsi('');
-    setFotoPreview(null);
-
-    setTimeout(() => {
-      setNotif(null);
-    }, 3000);
+      setTimeout(() => {
+        setNotif(null);
+      }, 3000);
+    }
   };
 
   return (
@@ -77,20 +91,22 @@ export default function ReportForm({ onAddReport }) {
             <input
               type="text"
               value={nama}
-              onChange={(e) => { setNama(e.target.value); clearError(); }}
+              onChange={(e) => { setNama(e.target.value); clearError('nama'); }}
               className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-red-600 focus:border-red-600 outline-none transition-all"
               placeholder="Masukkan nama lengkap"
             />
+            {fieldErrors.nama && <p className="text-xs text-red-600 mt-1">{fieldErrors.nama}</p>}
           </div>
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">Lokasi Ruangan</label>
             <input
               type="text"
               value={lokasi}
-              onChange={(e) => { setLokasi(e.target.value); clearError(); }}
+              onChange={(e) => { setLokasi(e.target.value); clearError('lokasi'); }}
               className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-red-600 focus:border-red-600 outline-none transition-all"
               placeholder="Cth: Ruang Kelas B, Gedung 4"
             />
+            {fieldErrors.lokasi && <p className="text-xs text-red-600 mt-1">{fieldErrors.lokasi}</p>}
           </div>
         </div>
 
@@ -98,14 +114,14 @@ export default function ReportForm({ onAddReport }) {
           <label className="block text-sm font-medium text-slate-700 mb-1">Kategori Fasilitas</label>
           <select
             value={kategori}
-            onChange={(e) => { setKategori(e.target.value); clearError(); }}
+            onChange={(e) => { setKategori(e.target.value); clearError('kategori'); }}
             className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-red-600 focus:border-red-600 outline-none bg-white"
           >
-            <option>Elektronik (AC, Proyektor, Lampu)</option>
-            <option>Mebel (Meja, Kursi, Papan Tulis)</option>
-            <option>Sanitasi (Toilet, Wastafel)</option>
-            <option>Lainnya</option>
+            {KATEGORI_VALID.map((item) => (
+              <option key={item} value={item}>{item}</option>
+            ))}
           </select>
+          {fieldErrors.kategori && <p className="text-xs text-red-600 mt-1">{fieldErrors.kategori}</p>}
         </div>
 
         <div>
@@ -113,10 +129,11 @@ export default function ReportForm({ onAddReport }) {
           <textarea
             rows="3"
             value={deskripsi}
-            onChange={(e) => { setDeskripsi(e.target.value); clearError(); }}
+            onChange={(e) => { setDeskripsi(e.target.value); clearError('deskripsi'); }}
             className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-red-600 focus:border-red-600 outline-none transition-all resize-none"
             placeholder="Ceritakan detail kerusakan yang terjadi..."
           ></textarea>
+          {fieldErrors.deskripsi && <p className="text-xs text-red-600 mt-1">{fieldErrors.deskripsi}</p>}
         </div>
 
         {/* Input Upload Foto */}
@@ -126,10 +143,10 @@ export default function ReportForm({ onAddReport }) {
             <div className="space-y-2 text-center w-full">
               {fotoPreview ? (
                 <div className="relative">
-                  <img src={fotoPreview} alt="Preview Foto" className="mx-auto h-40 w-auto object-cover rounded-md border border-slate-200 shadow-sm" />
-                  <button 
-                    type="button" 
-                    onClick={() => setFotoPreview(null)} 
+                  <img src={fotoPreview} alt="Preview Foto" width="320" height="160" className="mx-auto h-40 w-auto object-cover rounded-md border border-slate-200 shadow-sm" />
+                  <button
+                    type="button"
+                    onClick={() => setFotoPreview(null)}
                     className="mt-3 text-sm text-red-600 hover:text-red-700 font-medium cursor-pointer"
                   >
                     Hapus / Ganti Foto

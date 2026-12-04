@@ -1,4 +1,6 @@
-export default function SummaryCards({ total, diproses, selesai, show }) {
+import { memo } from 'react';
+
+function SummaryCards({ total, diproses, selesai, show }) {
   if (!show) return null;
 
   return (
@@ -45,3 +47,5 @@ export default function SummaryCards({ total, diproses, selesai, show }) {
     </div>
   );
 }
+
+export default memo(SummaryCards);

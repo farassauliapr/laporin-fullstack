@@ -1,46 +1,62 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, memo } from 'react';
 
-export default function TechnicianList() {
-  // State untuk menyimpan data, status loading, dan pesan error
+function TechnicianList() {
   const [technicians, setTechnicians] = useState([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [reloadCount, setReloadCount] = useState(0);
 
-  // Fungsi asinkron untuk mengambil data dari API
-  const fetchTechnicians = async () => {
+  const handleRetry = useCallback(() => {
     setIsLoading(true);
     setError(null);
-    try {
-      // Endpoint API JSONPlaceholder
-      const response = await fetch('https://jsonplaceholder.typicode.com/users');
-      
-      if (!response.ok) {
-        throw new Error('Gagal terhubung ke server teknisi.');
-      }
-      
-      const data = await response.json();
-      // Mengambil 4 data pertama saja untuk contoh teknisi
-      setTechnicians(data.slice(0, 4));
-    } catch (err) {
-      setError(err.message || 'Terjadi kesalahan jaringan.');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  // Memanggil fungsi fetch saat komponen pertama kali dirender
-  useEffect(() => {
-    fetchTechnicians();
+    setReloadCount((c) => c + 1);
   }, []);
+
+  useEffect(() => {
+    let ignore = false;
+    const controller = new AbortController();
+
+    async function loadTechnicians() {
+      try {
+        const response = await fetch('https://jsonplaceholder.typicode.com/users', {
+          signal: controller.signal,
+        });
+
+        if (!response.ok) {
+          throw new Error('Gagal terhubung ke server teknisi.');
+        }
+
+        const data = await response.json();
+        if (!ignore) {
+          setTechnicians(data.slice(0, 4));
+          setError(null);
+        }
+      } catch (err) {
+        if (!ignore && err.name !== 'AbortError') {
+          setError(err.message || 'Terjadi kesalahan jaringan.');
+        }
+      } finally {
+        if (!ignore) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    loadTechnicians();
+
+    return () => {
+      ignore = true;
+      controller.abort();
+    };
+  }, [reloadCount]);
 
   return (
     <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden mb-8">
       <div className="px-6 py-4 border-b border-slate-200 bg-slate-50">
         <h2 className="text-lg font-semibold text-slate-800">Daftar Teknisi Siaga</h2>
       </div>
-      
+
       <div className="p-6">
-        {/* KONDISI 1: LOADING */}
         {isLoading && (
           <div className="flex flex-col items-center justify-center py-6 text-slate-500">
             <svg className="animate-spin h-8 w-8 text-red-600 mb-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
@@ -51,13 +67,11 @@ export default function TechnicianList() {
           </div>
         )}
 
-        {/* KONDISI 2: ERROR */}
         {!isLoading && error && (
           <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-6 rounded-lg text-center">
             <p className="font-semibold mb-3">Oops! {error}</p>
-            {/* Tombol Coba Lagi sesuai instruksi tugas */}
-            <button 
-              onClick={fetchTechnicians}
+            <button
+              onClick={handleRetry}
               className="bg-red-600 hover:bg-red-700 text-white font-medium py-2 px-4 rounded-md transition-colors cursor-pointer"
             >
               &#x21bb; Coba Lagi
@@ -65,7 +79,6 @@ export default function TechnicianList() {
           </div>
         )}
 
-        {/* KONDISI 3: SUCCESS (Menampilkan render list .map) */}
         {!isLoading && !error && technicians.length > 0 && (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
             {technicians.map((tech) => (
@@ -84,3 +97,5 @@ export default function TechnicianList() {
     </div>
   );
 }
+
+export default memo(TechnicianList);

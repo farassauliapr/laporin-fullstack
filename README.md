@@ -77,7 +77,6 @@ npm run start:dev
 
 
 
-```markdown
 ---
 
 ## Bab 10: Integrasi Database PostgreSQL & Prisma ORM
@@ -147,3 +146,80 @@ npm run dev
   ![Tampilan Desktop](docs/screenshoots/WEEK10-tampilan-desktop.png)
 - **Tampilan Mobile (Responsif):**
   ![Tampilan Mobile](docs/screenshoots/WEEK10-tampilan-mobile.png)
+
+---
+
+## Bab 12: Testing & Optimisasi Performa (Frontend)
+
+Pada tahap ini, aplikasi **LaporIn** ditingkatkan pada sisi *frontend* (`laporin-frontend` — React + Vite + Tailwind CSS) dengan menambahkan *automated unit test* menggunakan **Vitest** (pola *Arrange–Act–Assert*) serta menerapkan optimisasi performa yang diukur dengan **Google Lighthouse**.
+
+### 1. Fungsi JavaScript Murni & Kontrak Fungsi (`src/utils/reportUtils.js`)
+
+1. **`validateReportInput(input)`**
+   - **Seharusnya terjadi:** Melakukan *trim* spasi pada `nama`, `lokasi`, dan `deskripsi`; mengembalikan `{ valid: true, errors: {} }` jika `nama` minimal 3 karakter, `lokasi` tidak kosong, `kategori` termasuk dalam `KATEGORI_VALID`, dan `deskripsi` minimal 5 karakter; mengembalikan `{ valid: false, errors }` berisi pesan spesifik per field jika tidak valid.
+   - **Tidak seharusnya terjadi:** Melempar *exception* jika `input` bernilai `null`/`undefined`/bukan objek, meloloskan input yang hanya berisi spasi, atau menerima kategori di luar `KATEGORI_VALID`.
+
+2. **`calculateReportSummary(reports)`**
+   - **Seharusnya terjadi:** Menghitung `total` laporan, `diproses` (`status === 'Diproses'`), `selesai` (`status === 'Selesai'` atau `'Telah Selesai'`), dan `urgent` (`isUrgent === true`).
+   - **Tidak seharusnya terjadi:** Memutasi array `reports` asli, *crash* saat `reports` kosong/`null`/bukan array (mengembalikan semua `0`), atau memasukkan status tidak dikenal ke dalam `diproses`/`selesai`.
+
+3. **`filterReports(reports, { query, status })`**
+   - **Seharusnya terjadi:** Menyaring laporan berdasarkan `query` (*case-insensitive*, *trimmed*) pada field `nama`, `lokasi`, `kategori`, atau `deskripsi`, serta berdasarkan `status` (`'Semua'`, `'Diproses'`, atau `'Selesai'` yang mencakup `'Telah Selesai'`), lalu mengembalikan array baru.
+   - **Tidak seharusnya terjadi:** Memutasi array `reports` asli, sensitif huruf besar/kecil atau spasi tepi pada `query`, atau melempar error bila `reports` bukan array/`null`.
+
+### 2. Automated Unit Testing (`Vitest` — Pola Arrange–Act–Assert)
+Pengujian ditulis di `laporin-frontend/src/utils/reportUtils.test.js` (total **10 test case**, minimal 3 per fungsi yang mencakup *happy path*, *edge case*, dan *invalid input*).
+
+Menjalankan test:
+```bash
+cd laporin-frontend
+npm test
+```
+
+![Hasil Unit Test Vitest](docs/screenshots/BAB12-unit-test.png)
+
+### 3. Audit Performa Awal (Lighthouse Sebelum Optimisasi)
+Audit Lighthouse pada halaman utama Dashboard (`http://localhost:4173`) sebelum optimisasi menghasilkan:
+- **Performance:** `95` | **Accessibility:** `100` | **Best Practices:** `100` | **SEO:** `83`
+- **Core Metrics:** FCP `0.8 s`, **LCP `2.9 s`**, TBT `0 ms`, **CLS `0.004`**, Speed Index `0.8 s`.
+- **3 Rekomendasi Teratas:**
+  1. **LCP request discovery (`lcp-discovery-insight`):** Gambar latar `Navbar` memakai CSS `background-image` (`w=1920`) sehingga tidak ditemukan langsung di DOM dan tidak memakai `fetchpriority="high"`.
+  2. **Improve image delivery (`image-delivery-insight`):** Gambar bukti di tabel (`ReportCard`) berukuran lebih besar dari ukuran render `64×64` dan belum dikompresi ke format WebP.
+  3. **Render-blocking requests (`render-blocking-insight`):** Stylesheet CSS memblokir *initial render* (~`150 ms`).
+
+![Lighthouse Sebelum Optimisasi](docs/screenshots/BAB12-lighthouse-before.png)
+
+### 4. Optimisasi Performa yang Diterapkan
+1. **Optimisasi Gambar (`Navbar.jsx`, `ReportCard.jsx`, `ReportDetail.jsx`, `src/utils/imageUtils.js`):**
+   - Mengganti CSS `background-image` pada `Navbar` menjadi tag `<img>` berdimensi eksplisit (`width="960" height="64"`), format WebP (`w=960&h=128&q=60&fm=webp`), `fetchPriority="high"`, serta `<link rel="preconnect" href="https://images.unsplash.com" crossorigin />` di `index.html`.
+   - Menambahkan `width="64" height="64"`, `loading="lazy"`, `decoding="async"`, kompresi WebP melalui `getOptimizedPhotoUrl`, serta *fallback* placeholder SVG saat `foto` kosong.
+2. **Menghindari Render Ulang Berlebihan & Code Splitting (`App.jsx`, `Navbar.jsx`, `SummaryCards.jsx`, `TechnicianList.jsx`, `ReportCard.jsx`, `ReportList.jsx`, `ReportDetail.jsx`):**
+   - Membungkus komponen dengan `React.memo`, menstabilkan handler dengan `useCallback`, dan menyimpan hasil komputasi `calculateReportSummary` serta `filterReports` dengan `useMemo`.
+   - Menerapkan `React.lazy()` + `<Suspense>` pada `AuthPage`, `ReportForm`, dan `ReportDetail` agar *bundle* awal lebih ringan.
+3. **Debouncing Input Pencarian (`src/hooks/useDebounce.js`, `ReportList.jsx`):**
+   - Menambahkan input pencarian dan filter status dengan `useDebounce(searchInput, 300)` sehingga proses penyaringan tidak dijalankan pada setiap ketikan tombol.
+4. **Pagination Daftar Laporan (`ReportList.jsx`):**
+   - Membatasi tampilan maksimal `5` laporan per halaman dengan kontrol navigasi *Sebelumnya* / *Berikutnya*, alih-alih merender seluruh baris sekaligus.
+
+### 5. Perbandingan Skor Lighthouse Sebelum vs Sesudah
+
+| Metrik / Kategori | Sebelum | Sesudah | Perubahan |
+| :--- | :---: | :---: | :--- |
+| **Performance** | `95` | **`100`** | **+5 poin** |
+| **Accessibility** | `100` | **`100`** | Tetap optimal |
+| **Best Practices** | `100` | **`100`** | Tetap optimal |
+| **SEO** | `83` | **`92`** | **+9 poin** |
+| **Largest Contentful Paint (LCP)** | `2.9 s` | **`1.8 s`** | **1.1 s lebih cepat (-37.9%)** |
+| **Cumulative Layout Shift (CLS)** | `0.004` | **`0`** | **Stabil sempurna (0 shift)** |
+| **Improve Image Delivery** | Score `0.5` | **Score `1` (Pass)** | Payload gambar optimal |
+
+**Penjelasan Dampak:**
+Mengubah gambar *hero/navbar* menjadi `<img>` WebP berukuran sesuai kebutuhan (`960×128`) dengan `fetchPriority="high"` dan `preconnect` mempercepat penemuan serta pengunduhan elemen LCP secara signifikan (`2.9 s` $\to$ `1.8 s`). Penambahan atribut `width`/`height` dan `loading="lazy"` menghilangkan *layout shift* (`CLS: 0`) dan mencegah pemborosan bandwidth gambar *below-the-fold*. Sementara itu, kombinasi `React.memo`, `useMemo`, `useCallback`, `useDebounce`, *code splitting*, dan *pagination* menjaga *main thread* tetap ringan saat daftar laporan dan interaksi pencarian bertumbuh.
+
+![Lighthouse Sesudah Optimisasi](docs/screenshots/BAB12-lighthouse-after.png)
+
+### 6. Tampilan Antarmuka Web (Desktop & Mobile)
+- **Tampilan Desktop:**
+  ![Tampilan Desktop Bab 12](docs/screenshots/BAB12-tampilan-desktop.png)
+- **Tampilan Mobile (Responsif):**
+  ![Tampilan Mobile Bab 12](docs/screenshots/BAB12-tampilan-mobile.png)

@@ -1,13 +1,22 @@
-export default function Navbar({ activePage, setActivePage, onLogout, user }) {
+import { memo } from 'react';
+
+const NAVBAR_BG_URL =
+  'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=960&h=128&q=60&fm=webp';
+
+function Navbar({ activePage, setActivePage, onLogout, user }) {
   return (
-    <nav
-      className="relative bg-cover bg-center text-white shadow-lg sticky top-0 z-50 flex-none"
-      style={{
-        backgroundImage:
-          "url('https://images.unsplash.com/photo-1541339907198-e08756dedf3f?q=80&w=1920&auto=format&fit=crop')",
-      }}
-    >
-      <div className="absolute inset-0 bg-gradient-to-r from-red-900/90 to-slate-900/70"></div>
+    <nav className="relative overflow-hidden text-white shadow-lg sticky top-0 z-50 flex-none bg-slate-900">
+      <img
+        src={NAVBAR_BG_URL}
+        alt=""
+        aria-hidden="true"
+        width="960"
+        height="64"
+        fetchPriority="high"
+        decoding="async"
+        className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none select-none"
+      />
+      <div className="absolute inset-0 bg-gradient-to-r from-red-900/90 to-slate-900/75"></div>
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
           <div
@@ -67,3 +76,5 @@ export default function Navbar({ activePage, setActivePage, onLogout, user }) {
     </nav>
   );
 }
+
+export default memo(Navbar);

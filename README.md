@@ -214,7 +214,7 @@ Audit Lighthouse pada halaman utama Dashboard (`http://localhost:4173`) sebelum 
 | **Improve Image Delivery** | Score `0.5` | **Score `1` (Pass)** | Payload gambar optimal |
 
 **Penjelasan Dampak:**
-Mengubah gambar *hero/navbar* menjadi `<img>` WebP berukuran sesuai kebutuhan (`960×128`) dengan `fetchPriority="high"` dan `preconnect` mempercepat penemuan serta pengunduhan elemen LCP secara signifikan (`2.9 s` $\to$ `1.8 s`). Penambahan atribut `width`/`height` dan `loading="lazy"` menghilangkan *layout shift* (`CLS: 0`) dan mencegah pemborosan bandwidth gambar *below-the-fold*. Sementara itu, kombinasi `React.memo`, `useMemo`, `useCallback`, `useDebounce`, *code splitting*, dan *pagination* menjaga *main thread* tetap ringan saat daftar laporan dan interaksi pencarian bertumbuh.
+Mengubah gambar *hero/navbar* menjadi `<img>` WebP berukuran sesuai kebutuhan (`960×128`) dengan `fetchPriority="high"` dan `preconnect` mempercepat penemuan serta pengunduhan elemen LCP secara signifikan (`2.9 s` $\to$ `1.8 s`). Penambahan atribut `width`/`height` dan `loading="lazy"` menghilangkan *layout shift* (`CLS: 0`) dan mencegah pemborosan bandwidth gambar *below-the-fold*. Sementara itu, kombinasi `React.memo`, `useMemo`, `useCallback`, `useDebounce`, *code splitting*, dan *pagination* menjaga main thread tetap ringan saat daftar laporan dan interaksi pencarian bertumbuh.
 
 ![Lighthouse Sesudah Optimisasi](docs/screenshots/BAB12-lighthouse-after.png)
 
